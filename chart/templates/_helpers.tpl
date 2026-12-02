@@ -60,7 +60,7 @@ Usage:
       {{- else }}
         - name: jaeger-probe
           image: busybox:latest
-          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 -u jaeger-collector:4317; do date; echo "Waiting for jaeger..."; sleep 1; done;' ]
+          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 jaeger-collector:4317; do date; echo "Waiting for jaeger..."; sleep 1; done;' ]
       {{- end }}
       {{- end }}
     {{- end }}

@@ -190,15 +190,12 @@ base:
     enabled: false
     initContainer: true
     agent:
+      # Port 6831 is UDP (thrift-compact). There is no init container probe for
+      # the agent: no template renders one, and a UDP open succeeds whether or
+      # not anything is listening, so a probe here could never fail. The jaeger
+      # wait is done against the collector below, which is TCP.
       name: jaeger-agent
       port: 6831
-      # No template renders this init container; the jaeger wait is done against
-      # the collector. Kept in step with the collector probe. Note 6831 is UDP:
-      # a connectionless /dev/udp write cannot tell a listening port from a
-      # closed one, so this would only catch a name that does not resolve.
-      initContainer:
-        - name: jaeger-probe
-          command: [ 'bash', '-c', 'trap "exit 1" TERM; until timeout 5 bash -c "exec 3<>/dev/udp/{{.Values.base.jaeger.agent.name}}/{{.Values.base.jaeger.agent.port}}"; do date; echo "Waiting for jaeger..."; sleep 1; done;' ]
     collector:
       name: jaeger-collector
       port: 4317
