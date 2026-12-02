@@ -58,9 +58,11 @@ Usage:
       {{- if .Values.base.jaeger.collector }}
       {{- include "render_init_containers" (dict "value" .Values.base.jaeger.collector.initContainer "context" $) | nindent 8 }}
       {{- else }}
-        - name: jaeger-probe
-          image: busybox:latest
-          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 jaeger-collector:4317; do date; echo "Waiting for jaeger..."; sleep 1; done;' ]
+      {{/* Same probe as the configured path, rendered through the shared helper
+           so it takes the init container image rather than pulling in a second,
+           unpinned base that is absent from chart/images.txt. */}}
+      {{- $cmd := list "bash" "-c" `trap "exit 1" TERM; until timeout 5 bash -c "exec 3<>/dev/tcp/jaeger-collector/4317"; do date; echo "Waiting for jaeger..."; sleep 1; done;` }}
+      {{- include "render_init_containers" (dict "value" (list (dict "name" "jaeger-probe" "command" $cmd)) "context" $) | nindent 8 }}
       {{- end }}
       {{- end }}
     {{- end }}

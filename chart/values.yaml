@@ -190,12 +190,18 @@ base:
     enabled: false
     initContainer: true
     agent:
-      # Port 6831 is UDP (thrift-compact). There is no init container probe for
-      # the agent: no template renders one, and a UDP open succeeds whether or
-      # not anything is listening, so a probe here could never fail. The jaeger
-      # wait is done against the collector below, which is TCP.
       name: jaeger-agent
       port: 6831
+      # Probes on ubi-bash like every other init container here, so enabling it
+      # pulls in no second base image. Note what it can and cannot tell you:
+      # 6831 is UDP (thrift-compact), and opening a UDP socket succeeds whether
+      # or not anything is listening, so this waits on the name resolving, not
+      # on the agent accepting spans. No template renders it today -- the
+      # jaeger wait is done against the collector below, which is TCP and does
+      # test reachability.
+      initContainer:
+        - name: jaeger-probe
+          command: [ 'bash', '-c', 'trap "exit 1" TERM; until timeout 5 bash -c "exec 3<>/dev/udp/{{.Values.base.jaeger.agent.name}}/{{.Values.base.jaeger.agent.port}}"; do date; echo "Waiting for jaeger..."; sleep 1; done;' ]
     collector:
       name: jaeger-collector
       port: 4317
