@@ -1,3 +1,3 @@
-{{- if and .Values.eventing.enabled .Values.eventing.aggregator.enabled }}
+{{- if and .Values.eventing.enabled .Values.eventing.aggregator.enabled (not .Values.eventing.aggregator.renderedByOpenebs) }}
 {{- include "eventing_aggregator_deployment" (dict "context" . "lokiEnabled" .Values.loki.enabled) }}
 {{- end }}
