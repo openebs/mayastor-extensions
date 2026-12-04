@@ -34,7 +34,7 @@ image:
     #       release/pre-release container image tags.
     #       The below tag values will be picked for images by default.
     #       If not specified, 'tag' option provided above will be picked.
-    controlPlane: "2ace189a25b4"
+    controlPlane: "172cf1917458"
     dataPlane: "e2668a424ccd"
     extensions: "b97b496f5688"
   # -- ImagePullPolicy for our images
