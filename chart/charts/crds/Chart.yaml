@@ -1,6 +1,6 @@
 apiVersion: v2
 name: crds
-version: 2.13.0-main-unstable-2026-12-04-05-39-18
+version: 2.13.0-main-unstable-2026-12-04-13-43-15
 description: |
   A Helm chart that collects CustomResourceDefinitions (CRDs) from Mayastor.
 
