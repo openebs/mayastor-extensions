@@ -357,6 +357,7 @@ the matching `basePath` value instead.
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;logLevel | Log level for eventing-aggregator | `"info"` |
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;nodeSelector | Set nodeSelector, overrides global | <pre>{<br><br>}</pre> |
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;priorityClassName | Set PriorityClass, overrides global | `""` |
+| eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;renderedByOpenebs | Set by the openebs chart, which renders the eventing-aggregator Deployment itself (from the "eventing_aggregator_deployment" template) so that it runs in Loki mode with the openebs chart's loki. When true, this chart does not render the Deployment, but eventing.aggregator.enabled still tells whether the eventing-aggregator is deployed. | `false` |
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;resources.&ZeroWidthSpace;limits.&ZeroWidthSpace;cpu | Cpu limits for eventing-aggregator | `"100m"` |
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;resources.&ZeroWidthSpace;limits.&ZeroWidthSpace;memory | Memory limits for eventing-aggregator | `"32Mi"` |
 | eventing.&ZeroWidthSpace;aggregator.&ZeroWidthSpace;resources.&ZeroWidthSpace;requests.&ZeroWidthSpace;cpu | Cpu requests for eventing-aggregator | `"50m"` |

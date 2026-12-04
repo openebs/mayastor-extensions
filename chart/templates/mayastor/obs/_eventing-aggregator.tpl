@@ -1,8 +1,8 @@
 {{/*
 Renders the eventing-aggregator Deployment.
 This is a named template so that a parent chart which deploys its own Loki (instead of this chart's loki) can
-render the eventing-aggregator in Loki mode. The parent disables this chart's copy (eventing.aggregator.enabled=false)
-and includes this template with this chart's context, which it gets from .Subcharts.
+render the eventing-aggregator in Loki mode. The openebs chart sets eventing.aggregator.renderedByOpenebs=true, so that
+this chart does not render its copy, and includes this template with this chart's context, which it gets from .Subcharts.
 
 Params:
   context:     this chart's context (Values, Release, Chart, Files, ...), i.e. "." in this chart or
