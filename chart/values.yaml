@@ -1178,6 +1178,11 @@ eventing:
   aggregator:
     # -- Enable the eventing-aggregator deployment. Requires eventing.enabled to be true.
     enabled: true
+    # Set by the openebs umbrella chart, which renders the eventing-aggregator Deployment itself (from the
+    # "eventing_aggregator_deployment" template) so that it runs in Loki mode with the openebs chart's loki.
+    # When true, this chart does not render the Deployment, but eventing.aggregator.enabled still tells whether
+    # the eventing-aggregator is deployed.
+    renderedByUmbrella: false
     # -- Log level for eventing-aggregator
     logLevel: "info"
     # -- Maximum total size of event files including rotated history. Used when the aggregator is not in Loki mode.
