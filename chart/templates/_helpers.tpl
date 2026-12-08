@@ -61,7 +61,7 @@ Usage:
       {{/* Same probe as the configured path, rendered through the shared helper
            so it takes the init container image rather than pulling in a second,
            unpinned base that is absent from chart/images.txt. */}}
-      {{- $cmd := list "bash" "-c" `trap "exit 1" TERM; until timeout 5 bash -c "exec 3<>/dev/tcp/jaeger-collector/4317"; do date; echo "Waiting for jaeger..."; sleep 1; done;` }}
+      {{- $cmd := list "sh" "-c" `trap "exit 1" TERM; until nc -vzw 5 jaeger-collector 4317; do date; echo "Waiting for jaeger..."; sleep 1; done;` }}
       {{- include "render_init_containers" (dict "value" (list (dict "name" "jaeger-probe" "command" $cmd)) "context" $) | nindent 8 }}
       {{- end }}
       {{- end }}
@@ -421,7 +421,7 @@ Renders init containers. If unset it sets the container image.
 {{- $global := .Values.global }}
 {{- $registry := $global.imageRegistry | default $image.registry | default $values_image.registry }}
 {{- $namespace := $image.namespace | default $values_image.repo }}
-{{- $name := $image.name | default "ubi-bash" }}
+{{- $name := $image.name | default "static-sh" }}
 {{- $tag := $image.tag | default "4.7.0" }}
 {{- printf "%s/%s/%s:%s" $registry $namespace $name $tag }}
 {{- end -}}

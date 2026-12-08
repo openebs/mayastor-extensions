@@ -118,8 +118,8 @@ annotations:
       image: docker.io/openebs/minio:RELEASE.2024-12-18T13-15-44Z
     - name: provisioner-localpv
       image: docker.io/openebs/provisioner-localpv:4.6.0
-    - name: ubi-bash
-      image: docker.io/openebs/ubi-bash:4.7.0
+    - name: static-sh
+      image: docker.io/openebs/static-sh:4.7.0
     - name: prometheus-config-reloader
       image: quay.io/prometheus-operator/prometheus-config-reloader:v0.81.0
     - name: csi-attacher

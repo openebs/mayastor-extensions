@@ -25,7 +25,7 @@ docker.io/openebs/mayastor-upgrade-job:develop
 docker.io/openebs/mc:RELEASE.2024-11-21T17-21-54Z
 docker.io/openebs/minio:RELEASE.2024-12-18T13-15-44Z
 docker.io/openebs/provisioner-localpv:4.6.0
-docker.io/openebs/ubi-bash:4.7.0
+docker.io/openebs/static-sh:4.7.0
 quay.io/prometheus-operator/prometheus-config-reloader:v0.81.0
 registry.k8s.io/sig-storage/csi-attacher:v4.8.1
 registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.13.0
