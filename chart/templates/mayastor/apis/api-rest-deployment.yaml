@@ -43,6 +43,10 @@ spec:
       {{- if $tolerations := include "_tolerations_with_early_eviction" (dict "template" . "localTolerations" .Values.apis.rest.tolerations) }}
       tolerations: {{ $tolerations }}
       {{- end }}
+      {{- with .Values.apis.rest.topologySpreadConstraints }}
+      topologySpreadConstraints:
+          {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: api-rest
           resources:

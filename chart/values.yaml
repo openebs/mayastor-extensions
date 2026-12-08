@@ -385,6 +385,16 @@ apis:
   rest:
     # -- Log level for the rest service
     logLevel: info
+    # -- The topologySpreadConstraints to ensure spread of pods
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: api-rest
+        matchLabelKeys:
+          - pod-template-hash
     healthProbes:
       readiness:
         # -- Toggle readiness probe.
