@@ -318,7 +318,7 @@ impl HelmReleaseClient {
         }
     }
 
-    /// Runs command `helm upgrade -n <namespace> <release_name> <chart_dir>`.
+    /// Upgrades a release and waits for Helm-managed resources to become ready.
     pub async fn upgrade<A, B, P>(
         &self,
         release_name: A,
@@ -337,6 +337,7 @@ impl HelmReleaseClient {
             chart_dir.as_ref().to_string_lossy(),
             "-n",
             self.namespace.as_str(),
+            "--wait",
             "--timeout",
             "15m"
         ];
