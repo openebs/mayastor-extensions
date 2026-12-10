@@ -40,6 +40,21 @@ To run an individual test within a test file use the `-k` option followed by the
 pytest features/test_upgrade.py -k test_upgrade_to_vnext
 ```
 
+The upgrade readiness regression runs automatically with the full suite. To run
+it individually using the same development setup:
+
+```bash
+pytest features/test_upgrade.py -k test_upgrade_waits_for_deployment_readiness
+```
+
+This scenario installs the latest released chart and upgrades it using the local
+images and plugin, with a deliberately unavailable CSI provisioner image. It
+checks that Helm remains pending while the image cannot be pulled, restores the
+original image, and verifies that the same upgrade Job then completes. Like the
+other upgrade scenario, it needs a disposable kind cluster and the development
+prerequisites above; it skips arm64 until released
+charts provide arm64 images.
+
 ## Running the Tests
 
 The script in `../../scripts/python/test.sh` can be used to run the tests without entering the venv.
