@@ -200,7 +200,7 @@ the matching `basePath` value instead.
 | https://grafana.github.io/helm-charts | alloy | 1.0.1 |
 | https://grafana.github.io/helm-charts | loki | 6.29.0 |
 | https://jaegertracing.github.io/helm-charts | jaeger-operator | 2.50.1 |
-| https://nats-io.github.io/k8s/helm/charts/ | nats | 0.19.14 |
+| https://nats-io.github.io/k8s/helm/charts/ | nats | 2.15.3 |
 | https://openebs.github.io/dynamic-localpv-provisioner | localpv-provisioner | 4.6.0 |
 
 ## Values
