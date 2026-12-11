@@ -33,6 +33,117 @@ def test_upgrade_to_vnext():
     """Upgrading to the local chart as v-next."""
 
 
+@pytest.mark.skipif(
+    platform.machine() in ("aarch64", "arm64"),
+    reason="no released chart has arm64 images to upgrade from",
+)
+@scenario("upgrade.feature", "Waiting for an unavailable deployment during upgrade")
+def test_upgrade_waits_for_deployment_readiness():
+    """The upgrade must wait for an unavailable deployment to recover."""
+
+
+@pytest.fixture
+def csi_provisioner():
+    config.load_kube_config()
+    apps = client.AppsV1Api()
+    deployments = apps.list_namespaced_deployment(
+        "mayastor", label_selector="app=csi-controller"
+    )
+    assert len(deployments.items) == 1
+    deployment = deployments.items[0]
+    image = next(
+        container.image
+        for container in deployment.spec.template.spec.containers
+        if container.name == "csi-provisioner"
+    )
+    name = deployment.metadata.name
+    yield name, image
+    # Also restore the deployment when an assertion fails, and stop Job retries.
+    restore_provisioner_image(name, image)
+    common.run(
+        "kubectl",
+        ["delete", "jobs", "-n=mayastor", "-l=app=upgrade", "--wait=true"],
+        absolute=True,
+    )
+
+
+def restore_provisioner_image(name, image):
+    client.AppsV1Api().patch_namespaced_deployment(
+        name,
+        "mayastor",
+        {
+            "spec": {
+                "template": {
+                    "spec": {
+                        "containers": [{"name": "csi-provisioner", "image": image}]
+                    }
+                }
+            }
+        },
+    )
+
+
+@when("an upgrade with an unavailable CSI provisioner image is issued")
+def upgrade_with_unavailable_image(csi_provisioner):
+    common.kubectl_mayastor.run(
+        [
+            "upgrade",
+            "--allow-unstable",
+            "--skip-data-plane-restart",
+            "--set=csi.image.provisionerTag=readiness-test-does-not-exist",
+            f"--registry={common.upgrade_registry()}",
+            f"--repo-namespace={common.upgrade_namespace()}",
+        ],
+        log_run=True,
+    )
+
+
+@then("the upgrade should wait until the CSI provisioner image is restored")
+def upgrade_waits_for_readiness(csi_provisioner):
+    batch = client.BatchV1Api()
+    core = client.CoreV1Api()
+
+    @retry(stop_max_attempt_number=90, wait_fixed=2000)
+    def image_pull_has_failed():
+        pods = core.list_namespaced_pod("mayastor", label_selector="app=csi-controller")
+        assert any(
+            container.image.endswith(":readiness-test-does-not-exist")
+            and status.state.waiting
+            and status.state.waiting.reason in ("ErrImagePull", "ImagePullBackOff")
+            for pod in pods.items
+            for container in pod.spec.containers
+            for status in (pod.status.container_statuses or [])
+            if status.name == container.name
+        ), "Expected an image-pull failure for the CSI provisioner"
+
+    image_pull_has_failed()
+    jobs = batch.list_namespaced_job("mayastor", label_selector="app=upgrade")
+    assert len(jobs.items) == 1, "Expected one upgrade Job"
+    job = jobs.items[0]
+    assert not job.status.succeeded, "Upgrade succeeded with an unavailable image"
+    metadata = helm.get_metadata_mayastor()
+    assert metadata["status"] == "pending-upgrade", metadata
+
+    # Release the readiness barrier instead of waiting for the 15-minute timeout.
+    restore_provisioner_image(*csi_provisioner)
+
+    @retry(stop_max_attempt_number=150, wait_fixed=2000)
+    def upgrade_has_completed():
+        updated = batch.read_namespaced_job(job.metadata.name, "mayastor")
+        assert updated.metadata.uid == job.metadata.uid
+        assert updated.status.succeeded == 1
+        metadata = helm.get_metadata_mayastor()
+        assert metadata["status"] == "deployed", metadata
+        deployment = client.AppsV1Api().read_namespaced_deployment(
+            csi_provisioner[0], "mayastor"
+        )
+        assert deployment.status.observed_generation >= deployment.metadata.generation
+        assert deployment.status.updated_replicas == deployment.spec.replicas
+        assert deployment.status.available_replicas == deployment.spec.replicas
+
+    upgrade_has_completed()
+
+
 @given("a 2-worker node kind kubernetes cluster")
 def _():
     """a 2-worker node kind kubernetes cluster."""
