@@ -1220,50 +1220,64 @@ eventing:
       enabled: true
       containers:
         - name: nats-probe
-          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 {{ .Release.Name }}-nats 4222; do date; echo "Waiting for NATS..."; sleep 1; done;' ]
+          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 {{ include "nats_host" . }} 4222; do date; echo "Waiting for NATS..."; sleep 1; done;' ]
 
 # Configuration for the nats message-bus. This is an eventing component, and is enabled when
 # 'eventing.enabled' is set to 'true'.
 nats:
-  nats:
-    image:
-      pullPolicy: IfNotPresent
-      registry: docker.io
+  # The objects of the nats chart are named "<release>-nats-server",
+  # The "nats_fullname" helper in the templates follows this name.
+  nameOverride: nats-server
+  config:
+    cluster:
+      enabled: true
+      replicas: 3
+      # Let the cluster members advertise their addresses to clients.
+      noAdvertise: false
     jetstream:
       enabled: true
-      memStorage:
+      memoryStore:
         enabled: true
         # Size of nats message is around 0.3 KB, so it can store around 10K messages.
-        size: "5Mi"
-      fileStorage:
+        maxSize: "5Mi"
+      fileStore:
         enabled: false
-  # Affinity for pod assignment
-  affinity:
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: nats
-          topologyKey: kubernetes.io/hostname
-  cluster:
-    enabled: true
-    replicas: 3
-  # Define if NATS is using FQDN name for clustering (i.e. nats-0.nats.default.svc.cluster.local) or short name (i.e. nats-0.nats.default).
-  useFQDN: false
-  statefulSetPodLabels:
-    app: nats
-    openebs.io/logging: "true"
-  # The nats box can be installed for debugging, by default its enabled.
-  natsbox:
+  container:
+    image:
+      # Hardened nats server image from Red Hat.
+      registry: registry.access.redhat.com
+      repository: hi/nats
+      tag: 2.15.3
+  # Only the headless Service is deployed, the clients connect to it, see the "nats_host" helper in the templates.
+  # Its name is "<release>-nats-server-headless" unless headlessService.name is set.
+  service:
     enabled: false
-    image:
-      registry: docker.io
+  podTemplate:
+    # Roll the nats pods when the nats config changes, instead of reloading the config in place with the config reloader.
+    configChecksumAnnotation: true
+    merge:
+      metadata:
+        labels:
+          app: nats
+          openebs.io/logging: "true"
+      spec:
+        # Spread the nats pods across the nodes. The selector matches the nats pods of this chart only.
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: nats-server
+                topologyKey: kubernetes.io/hostname
+  # The config is not reloaded in place, the pods are rolled instead (see podTemplate.configChecksumAnnotation).
   reloader:
-    image:
-      registry: docker.io
-  exporter:
-    image:
-      registry: docker.io
+    enabled: false
+  # The prometheus exporter sidecar is not used by anything in this chart, so it is disabled.
+  promExporter:
+    enabled: false
+  # The nats box can be installed for debugging, by default it is disabled.
+  natsBox:
+    enabled: false
 
 obs:
   callhome:

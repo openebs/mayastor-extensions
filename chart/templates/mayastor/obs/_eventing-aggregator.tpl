@@ -61,8 +61,8 @@ spec:
         - name: eventing-aggregator
           image: "{{ default .Values.image.registry .Values.global.imageRegistry }}/{{ .Values.image.repo }}/{{ include "image_prefix" . }}-eventing-aggregator:{{ default .Values.image.tag .Values.image.repoTags.extensions }}"
           args:
-            - "--nats-url=nats://{{ .Release.Name }}-nats:4222"
-            - "--jetstream-enabled={{ .Values.nats.nats.jetstream.enabled }}"
+            - "--nats-url={{ include "nats_url" . }}"
+            - "--jetstream-enabled={{ .Values.nats.config.jetstream.enabled }}"
             - "--loki-enabled={{ $lokiEnabled }}"
             - "--subject-filter=events.>"
             - "--events-replicas={{ include "events_replicas" . }}"
