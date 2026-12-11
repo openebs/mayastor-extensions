@@ -34,9 +34,9 @@ image:
     #       release/pre-release container image tags.
     #       The below tag values will be picked for images by default.
     #       If not specified, 'tag' option provided above will be picked.
-    controlPlane: "97696c3fea6e"
+    controlPlane: "7bd8b63b39aa"
     dataPlane: "34ea4a749722"
-    extensions: "2640bfc8b5fa"
+    extensions: "a71af9d3be37"
   # -- ImagePullPolicy for our images
   pullPolicy: IfNotPresent
   # -- docker-secrets required to pull images if the container registry from image.registry is protected
