@@ -4,6 +4,7 @@ on:
     branches:
       - 'release/**'
       - 'develop'
+      - darwin-x86
   workflow_call:
     inputs:
       tag:
@@ -24,12 +25,6 @@ jobs:
       matrix:
         include:
           # NOTE: Update the .krew.yaml file (if required) when making changes here.
-          - os: cncf-ubuntu-8-32-x86
-            target: linux-musl
-            arch: x86_64
-          - os: cncf-ubuntu-8-32-arm
-            target: linux-musl
-            arch: aarch64
           - os: macos-15
             target: apple-darwin
             arch: aarch64
@@ -39,10 +34,6 @@ jobs:
             # Starting on 2.36 x86 darwin support is removed
             nix-install-url: https://releases.nixos.org/nix/nix-2.35.6/install
             nix-install-sha256: 6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e
-          - os: cncf-ubuntu-8-32-x86
-            target: windows-gnu
-            arch: x86_64
-            suffix: .exe
     steps:
       - uses: actions/checkout@v7
         with:
