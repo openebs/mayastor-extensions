@@ -426,11 +426,47 @@ Renders init containers. If unset it sets the container image.
 
 
 {{/*
+Get the full name of the nats dependency objects (ie: the StatefulSet), the same way the nats chart computes it.
+It follows nats.fullnameOverride and nats.nameOverride.
+*/}}
+{{- define "nats_fullname" -}}
+    {{- $name := .Values.nats.nameOverride | default "nats" }}
+    {{- if .Values.nats.fullnameOverride }}
+        {{- .Values.nats.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+    {{- else if contains $name .Release.Name }}
+        {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+    {{- else }}
+        {{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+    {{- end }}
+{{- end -}}
+
+{{/*
+Get the host name which the clients use to connect to NATS. It is the NATS client Service, or the headless Service
+when the client Service is disabled with nats.service.enabled=false.
+*/}}
+{{- define "nats_host" -}}
+    {{- if .Values.nats.service.enabled }}
+        {{- include "nats_fullname" . -}}
+    {{- else }}
+        {{- .Values.nats.headlessService.name | default (printf "%s-headless" (include "nats_fullname" .)) -}}
+    {{- end }}
+{{- end -}}
+
+{{/*
+Get the URL which the clients use to connect to NATS
+Usage:
+  --events-url={{ include "nats_url" . }}
+*/}}
+{{- define "nats_url" -}}
+    {{- printf "nats://%s:4222" (include "nats_host" .) -}}
+{{- end -}}
+
+{{/*
 Get the Events Jetstream Replica Count
 */}}
 {{- define "events_replicas" -}}
-    {{- if .Values.nats.cluster.enabled }}
-        {{- min .Values.nats.cluster.replicas 3 }}
+    {{- if .Values.nats.config.cluster.enabled }}
+        {{- min .Values.nats.config.cluster.replicas 3 }}
     {{- else }}
         {{- print "1" -}}
     {{- end }}

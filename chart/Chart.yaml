@@ -55,7 +55,7 @@ dependencies:
     repository: https://grafana.github.io/helm-charts
     condition: alloy.enabled
   - name: nats
-    version: 0.19.14
+    version: 2.15.3
     repository: https://nats-io.github.io/k8s/helm/charts/
     condition: eventing.enabled
   - name: localpv-provisioner
@@ -70,14 +70,6 @@ annotations:
       image: docker.io/grafana/loki:3.4.2
     - name: k8s-sidecar
       image: docker.io/kiwigrid/k8s-sidecar:1.30.2
-    - name: nats
-      image: docker.io/nats:2.9.17-alpine
-    - name: nats-box
-      image: docker.io/natsio/nats-box:0.13.8
-    - name: nats-server-config-reloader
-      image: docker.io/natsio/nats-server-config-reloader:0.10.1
-    - name: prometheus-nats-exporter
-      image: docker.io/natsio/prometheus-nats-exporter:0.11.0
     - name: alpine-bash
       image: docker.io/openebs/alpine-bash:4.6.0
     - name: alpine-sh
@@ -122,6 +114,8 @@ annotations:
       image: docker.io/openebs/provisioner-localpv:4.6.0
     - name: prometheus-config-reloader
       image: quay.io/prometheus-operator/prometheus-config-reloader:v0.81.0
+    - name: nats
+      image: registry.access.redhat.com/hi/nats:2.15.3
     - name: csi-attacher
       image: registry.k8s.io/sig-storage/csi-attacher:v4.8.1
     - name: csi-node-driver-registrar
