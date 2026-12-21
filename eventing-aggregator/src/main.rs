@@ -31,7 +31,11 @@ enum ProcessingResult {
 #[command(name = package_description!(), version = version_info_string!())]
 struct CliArgs {
     /// NATS server URL.
-    #[arg(long, short, default_value = "nats://mayastor-nats:4222")]
+    #[arg(
+        long,
+        short,
+        default_value = "nats://mayastor-nats-server-headless:4222"
+    )]
     nats_url: Url,
 
     /// Enable JetStream subscription mode.

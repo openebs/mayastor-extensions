@@ -426,11 +426,42 @@ Renders init containers. If unset it sets the container image.
 
 
 {{/*
+Get the full name of the nats dependency objects (ie: the StatefulSet), using the nats chart's own "nats.fullname"
+template, so that it always follows the nats chart (nats.fullnameOverride, nats.nameOverride, release name).
+The nats template reads .Values, .Chart and .Release from its context, so it must be given the nats sub-chart's context
+instead of the parent's.
+*/}}
+{{- define "nats_fullname" -}}
+    {{- include "nats.fullname" (dict "Values" .Values.nats "Chart" (dict "Name" "nats") "Release" .Release) -}}
+{{- end -}}
+
+{{/*
+Get the host name which the clients use to connect to NATS. It is the NATS client Service, or the headless Service
+when the client Service is disabled with nats.service.enabled=false.
+*/}}
+{{- define "nats_host" -}}
+    {{- if .Values.nats.service.enabled }}
+        {{- include "nats_fullname" . -}}
+    {{- else }}
+        {{- .Values.nats.headlessService.name | default (printf "%s-headless" (include "nats_fullname" .)) -}}
+    {{- end }}
+{{- end -}}
+
+{{/*
+Get the URL which the clients use to connect to NATS
+Usage:
+  --events-url={{ include "nats_url" . }}
+*/}}
+{{- define "nats_url" -}}
+    {{- printf "nats://%s:4222" (include "nats_host" .) -}}
+{{- end -}}
+
+{{/*
 Get the Events Jetstream Replica Count
 */}}
 {{- define "events_replicas" -}}
-    {{- if .Values.nats.cluster.enabled }}
-        {{- min .Values.nats.cluster.replicas 3 }}
+    {{- if .Values.nats.config.cluster.enabled }}
+        {{- min .Values.nats.config.cluster.replicas 3 }}
     {{- else }}
         {{- print "1" -}}
     {{- end }}

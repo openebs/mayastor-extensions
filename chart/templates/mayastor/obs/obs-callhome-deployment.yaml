@@ -77,7 +77,7 @@ spec:
           args:
             - "--namespace={{ .Release.Namespace }}"
             - "--release-name={{ .Release.Name }}"
-            - "--events-url=nats://{{ .Release.Name }}-nats:4222"
+            - "--events-url={{ include "nats_url" . }}"
             - "--events-replicas={{ include "events_replicas" . }}"
             - "--ansi-colors={{ .Values.base.logging.color }}"
             - "--fmt-style={{ include "logFormat" . }}"

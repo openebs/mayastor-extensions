@@ -60,7 +60,7 @@ spec:
             - "--snapshot-commitment={{ .Values.agents.core.capacity.thin.snapshotCommitment }}"
             - "--volume-commitment-initial={{ .Values.agents.core.capacity.thin.volumeCommitmentInitial }}"
             - "--volume-commitment={{ .Values.agents.core.capacity.thin.volumeCommitment }}"{{ if .Values.eventing.enabled }}
-            - "--events-url=nats://{{ .Release.Name }}-nats:4222"
+            - "--events-url={{ include "nats_url" . }}"
             - "--events-replicas={{ include "events_replicas" . }}"{{ end }}{{ if not .Values.agents.ha.enabled }}
             - "--disable-ha"{{ end }}
             - "--fmt-style={{ include "logFormat" . }}"
@@ -129,7 +129,7 @@ spec:
             {{- include "grpc_tls_args" . | nindent 12 }}
             - "--core-grpc={{ include "grpc_scheme" . }}://{{ .Release.Name }}-agent-core:50051"{{ if .Values.base.jaeger.enabled }}
             - "--jaeger={{ include "jaeger_url" . }}"{{ end }}{{ if .Values.eventing.enabled }}
-            - "--events-url=nats://{{ .Release.Name }}-nats:4222"
+            - "--events-url={{ include "nats_url" . }}"
             - "--events-replicas={{ include "events_replicas" . }}"{{ end }}
             - "--ansi-colors={{ .Values.base.logging.color }}"
             - "--fmt-style={{ include "logFormat" . }}"
