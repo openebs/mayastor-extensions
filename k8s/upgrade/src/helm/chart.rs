@@ -122,6 +122,9 @@ pub(crate) struct CoreValues {
     /// user-provided null for a key which the chart doesn't have, e.g. 'loki' in older charts,
     /// which have 'loki-stack' instead.
     loki: Option<LokiChart>,
+    /// This contains the sub-chart values for the nats helm chart. This is an Option so that a
+    /// null value deserializes, like it does for the 'loki' object.
+    nats: Option<Nats>,
     /// This contains the sub-chart values for the hostpath provisioner's helm chart.
     #[serde(default, rename(deserialize = "localpv-provisioner"))]
     localpv_provisioner: LocalpvProvisioner,
@@ -196,6 +199,11 @@ impl CoreValues {
     /// This is a getter for the eventing installation enable/disable state.
     pub(crate) fn eventing_enabled(&self) -> bool {
         self.eventing.enabled()
+    }
+
+    /// This is a getter for the init containers of the eventing-aggregator.
+    pub(crate) fn eventing_aggregator_init_containers(&self) -> &[Container] {
+        self.eventing.aggregator_init_containers()
     }
 
     /// This is a getter for the sig-storage/csi-provisioner image tag.
@@ -475,6 +483,27 @@ impl CoreValues {
     /// Returns the image repository of the etcd container.
     pub(crate) fn pre_upgrade_hook_image_repo(&self) -> &str {
         self.pre_upgrade_hook.image_repository()
+    }
+
+    /// Returns true if these are the values of the 0.x nats helm chart. The 0.x chart keeps the
+    /// server's settings in the '.nats.nats' object, which the 2.x chart doesn't have.
+    pub(crate) fn nats_chart_is_v0(&self) -> bool {
+        self.nats.as_ref().is_some_and(Nats::is_v0)
+    }
+
+    /// Returns the values of the nats helm chart, if the values have them.
+    pub(crate) fn nats_values(&self) -> Option<&serde_yaml::Value> {
+        self.nats.as_ref().map(Nats::values)
+    }
+
+    /// Returns the toggle which the 0.x nats chart has for the cluster mode, if it is set.
+    pub(crate) fn nats_deprecated_cluster_enabled(&self) -> Option<bool> {
+        self.nats.as_ref().and_then(Nats::cluster_enabled)
+    }
+
+    /// Returns the replica count which the 0.x nats chart has for the cluster, if it is set.
+    pub(crate) fn nats_deprecated_cluster_replicas(&self) -> Option<u64> {
+        self.nats.as_ref().and_then(Nats::cluster_replicas)
     }
 
     /// Returns the image repository of the loki chart's minio container.
@@ -972,12 +1001,34 @@ struct Eventing {
     // fallback value that is set in case the user's value's yaml is missing the value.
     /// This enables eventing and components when enabled.
     enabled: bool,
+    /// This contains the values for the eventing-aggregator.
+    #[serde(default)]
+    aggregator: EventingAggregator,
 }
 
 impl Eventing {
     /// This is a predicate for the installation setting for eventing.
     fn enabled(&self) -> bool {
         self.enabled
+    }
+
+    /// This returns the init containers of the eventing-aggregator.
+    fn aggregator_init_containers(&self) -> &[Container] {
+        self.aggregator.init_containers()
+    }
+}
+
+/// This is used to deserialize the yaml object 'eventing.aggregator'.
+#[derive(Default, Deserialize)]
+struct EventingAggregator {
+    /// This contains the init containers of the eventing-aggregator.
+    #[serde(default, rename(deserialize = "initContainers"))]
+    init_containers: GenericContainers,
+}
+
+impl EventingAggregator {
+    fn init_containers(&self) -> &[Container] {
+        self.init_containers.containers()
     }
 }
 
@@ -1829,6 +1880,37 @@ impl Jaeger {
 
     fn collector_init_container(&self) -> &[Container] {
         self.collector.init_container()
+    }
+}
+
+/// This is used to deserialize the '.nats' yaml object, which has the values of the nats helm
+/// chart. The object is kept as it is, because the values of the two chart versions have no keys
+/// in common to describe with a struct. The 0.x chart is told from the 2.x chart, and the 0.x
+/// chart's cluster setup is read, with the getters below.
+#[derive(Default, Deserialize)]
+#[serde(transparent)]
+struct Nats(serde_yaml::Value);
+
+impl Nats {
+    /// Returns true if this is the values object of the 0.x nats chart. The 0.x chart keeps the
+    /// server's settings in the '.nats' object, which the 2.x chart doesn't have, it has
+    /// '.config' instead.
+    fn is_v0(&self) -> bool {
+        self.0.get("nats").is_some_and(|nats| !nats.is_null())
+    }
+
+    /// This is the cluster setup of the 0.x chart. In the 2.x chart, it is '.config.cluster'.
+    fn cluster_enabled(&self) -> Option<bool> {
+        self.0.get("cluster")?.get("enabled")?.as_bool()
+    }
+
+    fn cluster_replicas(&self) -> Option<u64> {
+        self.0.get("cluster")?.get("replicas")?.as_u64()
+    }
+
+    /// Returns the whole object.
+    fn values(&self) -> &serde_yaml::Value {
+        &self.0
     }
 }
 

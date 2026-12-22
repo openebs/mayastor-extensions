@@ -1225,7 +1225,7 @@ eventing:
 # Configuration for the nats message-bus. This is an eventing component, and is enabled when
 # 'eventing.enabled' is set to 'true'.
 nats:
-  # The objects of the nats chart are named "<release>-nats-server",
+  # -- The objects of the nats chart are named "<release>-nats-server",
   # The "nats_fullname" helper in the templates follows this name.
   nameOverride: nats-server
   config:
