@@ -197,7 +197,7 @@ the matching `basePath` value instead.
 |------------|------|---------|
 |  | crds | 0.0.0 |
 | https://charts.bitnami.com/bitnami | etcd | 12.0.14 |
-| https://grafana.github.io/helm-charts | alloy | 1.0.1 |
+| https://grafana.github.io/helm-charts | alloy | 1.0.3 |
 | https://grafana.github.io/helm-charts | loki | 6.29.0 |
 | https://jaegertracing.github.io/helm-charts | jaeger-operator | 2.50.1 |
 | https://nats-io.github.io/k8s/helm/charts/ | nats | 0.19.14 |
