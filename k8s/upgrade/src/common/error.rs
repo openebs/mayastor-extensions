@@ -456,6 +456,22 @@ pub enum Error {
         object: Box<Container>,
     },
 
+    /// Error in serializing eventing.aggregator.initContainers.containers.
+    #[snafu(display(
+        "Failed to serialize .eventing.aggregator.initContainers.containers {object:?}: {source}",
+    ))]
+    SerializeEventingAggregatorInitContainersToJson {
+        source: serde_json::Error,
+        object: Box<Container>,
+    },
+
+    /// Error in serializing the values of the nats helm chart.
+    #[snafu(display("Failed to serialize .nats {object:?}: {source}"))]
+    SerializeNatsValuesToJson {
+        source: serde_json::Error,
+        object: Box<serde_yaml::Value>,
+    },
+
     /// Error in serializing base.initCoreContainers.containers.
     #[snafu(display(
         "Failed to serialize .base.initCoreContainers.containers {object:?}: {source}",

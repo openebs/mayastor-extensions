@@ -10,8 +10,9 @@ use crate::{
             SerializeAlloyExtraMountToJson, SerializeAlloyExtraVolumeToJson,
             SerializeBaseInitContainersToJson, SerializeBaseInitCoreContainersToJson,
             SerializeBaseInitHaNodeContainersToJson, SerializeBaseInitRestContainerToJson,
-            SerializeCsiNodeInitContainersToJson, SerializeJaegerAgentInitContainerToJson,
-            SerializeJaegerCollectorInitContainerToJson, SerializeLokiInitContainersToJson,
+            SerializeCsiNodeInitContainersToJson, SerializeEventingAggregatorInitContainersToJson,
+            SerializeJaegerAgentInitContainerToJson, SerializeJaegerCollectorInitContainerToJson,
+            SerializeLokiInitContainersToJson, SerializeNatsValuesToJson,
             SerializePromtailConfigClientToJson, SerializePromtailExtraConfigToJson,
             SerializePromtailInitContainerToJson,
         },
@@ -813,6 +814,73 @@ where
         // '.alloy.alloy.stabilityLevel' is not set here either. The chart sets it to the
         // alloy helm chart's own default, so the source and the target already agree on it,
         // and a user who has opted into experimental components keeps their value.
+    }
+
+    // The nats sub-chart was upgraded from the 0.x to the 2.x helm chart. The two charts don't
+    // share their values, but they do share a few key names, e.g. '.nats.nameOverride' and
+    // '.nats.reloader.enabled'. The merge prefers the source's values, so the 0.x chart's
+    // defaults, which the source's values carry, override the target's ones for those, and the
+    // 0.x chart's other values are left behind. The values which the target's nats chart needs,
+    // e.g. the name override which the clients and the pod anti-affinity rely on, and the
+    // disabled reloader, would be lost. Hence, the 0.x chart's values are deleted, and replaced
+    // with the target's nats values.
+    if source_values.nats_chart_is_v0() {
+        yq.delete_object(YamlKey::try_from(".nats")?, upgrade_values_file.path())?;
+        if let Some(target_nats_values) = target_values.nats_values() {
+            let target_nats_values_json =
+                serde_json::to_string(target_nats_values).context(SerializeNatsValuesToJson {
+                    object: Box::new(target_nats_values.clone()),
+                })?;
+            yq.append_to_object(
+                YamlKey::try_from(".nats")?,
+                target_nats_values_json,
+                upgrade_values_file.path(),
+            )?;
+        }
+
+        // The cluster setup of the 0.x nats chart is carried over to the 2.x chart, where it lives
+        // in '.nats.config.cluster'. The events stream's replica count, and how many nats pods the
+        // anti-affinity needs nodes for, are derived from it. Not carrying it over would silently
+        // change the replicas of a release which has a smaller cluster than the target's default.
+        // The rest of the 0.x chart's values aren't carried over.
+        if let Some(cluster_enabled) = source_values.nats_deprecated_cluster_enabled() {
+            yq.set_unquoted_value(
+                YamlKey::try_from(".nats.config.cluster.enabled")?,
+                cluster_enabled,
+                upgrade_values_file.path(),
+            )?;
+        }
+        if let Some(cluster_replicas) = source_values.nats_deprecated_cluster_replicas() {
+            yq.set_unquoted_value(
+                YamlKey::try_from(".nats.config.cluster.replicas")?,
+                cluster_replicas,
+                upgrade_values_file.path(),
+            )?;
+        }
+
+        // The eventing-aggregator's init container, which waits for nats to be reachable, connects
+        // to the name of the nats Service, which has changed. Arrays are not merged, so the
+        // source's array wins over the target's. It is replaced with the target's.
+        let aggregator_init_containers_key =
+            YamlKey::try_from(".eventing.aggregator.initContainers.containers")?;
+
+        yq.delete_object(
+            aggregator_init_containers_key.clone(),
+            upgrade_values_file.path(),
+        )?;
+
+        for container in target_values.eventing_aggregator_init_containers() {
+            let container_val = serde_json::to_string(container).context(
+                SerializeEventingAggregatorInitContainersToJson {
+                    object: container.clone(),
+                },
+            )?;
+            yq.append_to_array(
+                aggregator_init_containers_key.clone(),
+                container_val,
+                upgrade_values_file.path(),
+            )?;
+        }
     }
 
     // The loki chart's minio dependency chart pulls its container images from the openebs
