@@ -36,7 +36,7 @@ image:
     #       If not specified, 'tag' option provided above will be picked.
     controlPlane: "2e6a9c1387b8"
     dataPlane: "55a307659c84"
-    extensions: "7292fff2240b"
+    extensions: "02ec7c072a3c"
   # -- ImagePullPolicy for our images
   pullPolicy: IfNotPresent
   # -- docker-secrets required to pull images if the container registry from image.registry is protected
