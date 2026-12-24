@@ -278,11 +278,18 @@ if [ "${HELM_EXISTS:-}" != "true" ] || [ "${HELM_UPGRADE:-}" = "true" ]; then
 
   LOKI_ARGS=$(loki_args)
 
+  # A single nats replica is enough for testing. The nats chart 0.x (used by the older hosted charts) reads
+  # "nats.cluster.*", whereas the nats chart 2.x (used by the current chart) reads "nats.config.cluster.*". Set both,
+  # so that the right ones apply to whichever chart is installed.
+  # TODO: Remove the old "nats.cluster.*" values once the next release, which has the nats chart 2.x, is published, as
+  # there will be no hosted chart with the nats chart 0.x to install anymore.
   set -x
   $HELM "$HELM_CMD" "$RELEASE_NAME" "$CHART_SOURCE" -n "$K8S_NAMESPACE" --create-namespace \
        --set="etcd.livenessProbe.initialDelaySeconds=5,etcd.readinessProbe.initialDelaySeconds=5,etcd.replicaCount=1" \
        --set="obs.callhome.enabled=true,obs.callhome.sendReport=false,localpv-provisioner.analytics.enabled=false" \
-       --set="eventing.enabled=true,nats.cluster.enabled=false,nats.cluster.replicas=1" \
+       --set="eventing.enabled=true" \
+       --set="nats.cluster.enabled=false,nats.cluster.replicas=1" \
+       --set="nats.config.cluster.enabled=false,nats.config.cluster.replicas=1" \
        $LOKI_ARGS \
        $HELM_DRY_RUN $WAIT_ARG $PULL_POLICY_ARG $DEP_UPDATE_ARG $FIPS_ARG $VERSION_ARG ${HELM_ARGS:-}
   set +x
