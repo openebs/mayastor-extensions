@@ -34,9 +34,9 @@ image:
     #       release/pre-release container image tags.
     #       The below tag values will be picked for images by default.
     #       If not specified, 'tag' option provided above will be picked.
-    controlPlane: "8516ac867d78"
+    controlPlane: "2e6a9c1387b8"
     dataPlane: "55a307659c84"
-    extensions: "b3963b095062"
+    extensions: "7292fff2240b"
   # -- ImagePullPolicy for our images
   pullPolicy: IfNotPresent
   # -- docker-secrets required to pull images if the container registry from image.registry is protected
@@ -1218,8 +1218,7 @@ eventing:
       enabled: true
       containers:
         - name: nats-probe
-          command: [ 'sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 {{ include "nats_host" . }} 4222; do date; echo "Waiting for NATS..."; sleep 1; done;' ]
-
+          command: ['sh', '-c', 'trap "exit 1" TERM; until nc -vzw 5 {{ include "nats_host" . }} 4222; do date; echo "Waiting for NATS..."; sleep 1; done;']
 # Configuration for the nats message-bus. This is an eventing component, and is enabled when
 # 'eventing.enabled' is set to 'true'.
 nats:
