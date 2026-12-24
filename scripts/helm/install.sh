@@ -234,6 +234,8 @@ if [ -n "$HOSTED" ]; then
   # Hosted charts >= 2.9.0 and < 2.12.2 use minio images from quay.io/minio which are no longer
   # available. Switch these out for the images from the docker.io/openebs mirror.
   MINIO_IMAGE_OVERRIDE=
+  # Similarly, hosted charts < 2.9.2 use an etcd image from docker.io/bitnami which is no longer available.
+  ETCD_IMAGE_ARG=
   HOSTED_CHART_VERSION=
   if [ -n "$VERSION" ] && [ "$(semver validate "$VERSION")" = "valid" ]; then
     HOSTED_CHART_VERSION="$VERSION"
@@ -244,8 +246,11 @@ if [ -n "$HOSTED" ]; then
     if [ "$(semver compare "$HOSTED_CHART_VERSION" "2.9.0")" -ge 0 ] && [ "$(semver compare "$HOSTED_CHART_VERSION" "2.12.2")" -lt 0 ]; then
       MINIO_IMAGE_OVERRIDE="true"
     fi
+    if [ "$(semver compare "$HOSTED_CHART_VERSION" "2.9.2")" -lt 0 ]; then
+      ETCD_IMAGE_ARG="$(set_args "etcd.image.repository=openebs/etcd")"
+    fi
   else
-    echo_stderr "WARNING: Couldn't determine the hosted chart version, skipping minio image override"
+    echo_stderr "WARNING: Couldn't determine the hosted chart version, skipping minio and etcd image overrides"
   fi
 fi
 
@@ -290,7 +295,7 @@ if [ "${HELM_EXISTS:-}" != "true" ] || [ "${HELM_UPGRADE:-}" = "true" ]; then
        --set="eventing.enabled=true" \
        --set="nats.cluster.enabled=false,nats.cluster.replicas=1" \
        --set="nats.config.cluster.enabled=false,nats.config.cluster.replicas=1" \
-       $LOKI_ARGS \
+       $LOKI_ARGS ${ETCD_IMAGE_ARG:-} \
        $HELM_DRY_RUN $WAIT_ARG $PULL_POLICY_ARG $DEP_UPDATE_ARG $FIPS_ARG $VERSION_ARG ${HELM_ARGS:-}
   set +x
 fi
