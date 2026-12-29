@@ -72,8 +72,6 @@ annotations:
       image: docker.io/kiwigrid/k8s-sidecar:1.30.2
     - name: alpine-bash
       image: docker.io/openebs/alpine-bash:4.6.0
-    - name: alpine-sh
-      image: docker.io/openebs/alpine-sh:4.6.0
     - name: etcd
       image: docker.io/openebs/etcd:3.6.4-debian-12-r0
     - name: kubectl
@@ -114,6 +112,8 @@ annotations:
       image: docker.io/openebs/nats:2.15.4
     - name: provisioner-localpv
       image: docker.io/openebs/provisioner-localpv:4.6.0
+    - name: static-sh
+      image: docker.io/openebs/static-sh:4.7.0
     - name: prometheus-config-reloader
       image: quay.io/prometheus-operator/prometheus-config-reloader:v0.81.0
     - name: csi-attacher
