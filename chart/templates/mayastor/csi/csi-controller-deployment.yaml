@@ -124,6 +124,7 @@ spec:
           args:
             - "--v=2"
             - "--leader-election=false" # since we are running single container
+            - "--feature-gates=CSIVolumeGroupSnapshot=false"
             {{- if default .Values.csi.controller.preventVolumeModeConversion }}
             - "--prevent-volume-mode-conversion"
             {{- end }}
