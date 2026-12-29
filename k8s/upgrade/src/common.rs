@@ -4,6 +4,9 @@ pub mod constants;
 /// Contains the error handling tooling.
 pub mod error;
 
+/// Contains tools for working with container image references.
+pub mod image;
+
 /// Contains tools to work with Kubernetes APIs.
 pub mod kube;
 
