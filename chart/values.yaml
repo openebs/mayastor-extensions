@@ -512,17 +512,17 @@ csi:
     # -- imagePullPolicy for all CSI Sidecar images
     pullPolicy: IfNotPresent
     # -- csi-provisioner image release tag
-    provisionerTag: v5.2.0
+    provisionerTag: v6.4.1
     # -- csi-attacher image release tag
-    attacherTag: v4.8.1
+    attacherTag: v4.13.1
     # -- csi-snapshotter image release tag
-    snapshotterTag: v8.2.0
+    snapshotterTag: v8.7.1
     # -- csi-snapshot-controller image release tag
-    snapshotControllerTag: v8.2.0
+    snapshotControllerTag: v8.7.1
     # -- csi-node-driver-registrar image release tag
-    registrarTag: v2.13.0
+    registrarTag: v2.18.1
     # -- csi-resizer image release tag
-    resizerTag: v1.13.2
+    resizerTag: v2.3.1
   driver:
     # -- Create the CSIDriver object for io.openebs.csi-mayastor. Tools such as CDI rely on it
     # to detect CSI storage. An existing CSIDriver not owned by this release is left untouched.
