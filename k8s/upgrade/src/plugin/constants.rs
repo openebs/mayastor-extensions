@@ -45,16 +45,6 @@ pub(crate) fn release_version() -> Option<String> {
     version_info.version_tag
 }
 
-/// Append the tag to image in upgrade.
-pub(crate) fn upgrade_image_concat(
-    image_registry: &str,
-    image_repo: &str,
-    image_name: &str,
-    image_tag: &str,
-) -> String {
-    format!("{image_registry}/{image_repo}/{image_name}:{image_tag}")
-}
-
 /// Append the release name to k8s objects.
 pub(crate) fn upgrade_event_selector(release_name: &str, component_name: &str) -> String {
     let kind = "involvedObject.kind=Job";
@@ -63,8 +53,6 @@ pub(crate) fn upgrade_event_selector(release_name: &str, component_name: &str) -
     let name_value = format!("{release_name}-{component_name}-{tag}");
     format!("{kind},{name_key}={name_value}")
 }
-
-pub(crate) const DEFAULT_IMAGE_REGISTRY: &str = "docker.io";
 
 /// The upgrade job will use the UPGRADE_JOB_IMAGE_NAME image (below) with this tag.
 pub(crate) const UPGRADE_JOB_IMAGE_TAG: &str = "develop";

@@ -1,17 +1,20 @@
-use crate::plugin::{
-    constants::{
-        get_image_version_tag, upgrade_event_selector, upgrade_image_concat, upgrade_job_img,
-        upgrade_name_concat, AGENT_CORE_POD_LABEL, API_REST_LABEL_SELECTOR, API_REST_POD_LABEL,
-        DEFAULT_IMAGE_REGISTRY, DEFAULT_RELEASE_NAME, IO_ENGINE_POD_LABEL, MAX_RETRY_ATTEMPTS,
-        UPGRADE_CONFIG_MAP_MOUNT_PATH, UPGRADE_CONFIG_MAP_NAME_SUFFIX,
-        UPGRADE_JOB_CLUSTERROLEBINDING_NAME_SUFFIX, UPGRADE_JOB_CLUSTERROLE_NAME_SUFFIX,
-        UPGRADE_JOB_NAME_SUFFIX, UPGRADE_JOB_SERVICEACCOUNT_NAME_SUFFIX,
-    },
-    error, objects,
-    user_prompt::{
-        upgrade_dry_run_summary, CONTROL_PLANE_PODS_LIST, DATA_PLANE_PODS_LIST,
-        DATA_PLANE_PODS_LIST_SKIP_RESTART, DELETE_INCOMPLETE_JOB, HELM_UPGRADE_VALIDATION_ERROR,
-        UPGRADE_DRY_RUN_SUMMARY, UPGRADE_JOB_STARTED,
+use crate::{
+    common::image::ImageReference,
+    plugin::{
+        constants::{
+            get_image_version_tag, upgrade_event_selector, upgrade_job_img, upgrade_name_concat,
+            AGENT_CORE_POD_LABEL, API_REST_LABEL_SELECTOR, API_REST_POD_LABEL,
+            DEFAULT_RELEASE_NAME, IO_ENGINE_POD_LABEL, MAX_RETRY_ATTEMPTS,
+            UPGRADE_CONFIG_MAP_MOUNT_PATH, UPGRADE_CONFIG_MAP_NAME_SUFFIX,
+            UPGRADE_JOB_CLUSTERROLEBINDING_NAME_SUFFIX, UPGRADE_JOB_CLUSTERROLE_NAME_SUFFIX,
+            UPGRADE_JOB_NAME_SUFFIX, UPGRADE_JOB_SERVICEACCOUNT_NAME_SUFFIX,
+        },
+        error, objects,
+        user_prompt::{
+            upgrade_dry_run_summary, CONTROL_PLANE_PODS_LIST, DATA_PLANE_PODS_LIST,
+            DATA_PLANE_PODS_LIST_SKIP_RESTART, DELETE_INCOMPLETE_JOB,
+            HELM_UPGRADE_VALIDATION_ERROR, UPGRADE_DRY_RUN_SUMMARY, UPGRADE_JOB_STARTED,
+        },
     },
 };
 use constants::{helm_release_name_key, helm_release_version_key, upgrade_event_reason};
@@ -721,24 +724,15 @@ impl UpgradeResources {
                     let img = ImageProperties::try_from(rest_deployment)?;
                     let set_file = create_helm_set_file_args(args, set_file_map).await?;
 
-                    // Image registry/namespace override check.
-                    let registry: &str = match args.registry {
-                        Some(ref registry_override) => registry_override,
-                        None => img.registry(),
-                    };
-                    let namespace: &str = match args.repo_namespace {
-                        Some(ref namespace) => namespace,
-                        None => img.namespace(),
-                    };
+                    let upgrade_image = img
+                        .image_ref()
+                        .clone()
+                        .with_overrides(args.registry.clone(), args.repo_namespace.clone())
+                        .image(&upgrade_job_img(), upgrade_job_image_tag.as_str());
 
                     let upgrade_deploy = objects::upgrade_job(
                         ns,
-                        upgrade_image_concat(
-                            registry,
-                            namespace,
-                            &upgrade_job_img(),
-                            upgrade_job_image_tag.as_str(),
-                        ),
+                        upgrade_image,
                         self.release_name.clone(),
                         args,
                         set_file.unwrap_or_default(),
@@ -914,8 +908,7 @@ pub(crate) async fn is_upgrade_job_completed(ns: &str, client: &Client) -> error
 
 struct ImageProperties {
     pull_secrets: Option<Vec<k8s_openapi::api::core::v1::LocalObjectReference>>,
-    registry: String,
-    namespace: String,
+    image_ref: ImageReference,
     pull_policy: Option<String>,
 }
 
@@ -940,22 +933,12 @@ impl TryFrom<Deployment> for ImageProperties {
             .clone()
             .ok_or(error::ReferenceDeploymentNoImage.build())?;
 
-        let image_sections: Vec<&str> = image.split('/').collect();
-        if image_sections.is_empty() || image_sections.len() == 1 {
-            return error::ReferenceDeploymentInvalidImage.fail();
-        }
-        // todo: isn't the registry always explicitly shown anyway?
-        let (registry, namespace) = if image_sections.len() >= 3 {
-            let namespace = image_sections[1..image_sections.len() - 1].join("/");
-            (image_sections[0], namespace)
-        } else {
-            (DEFAULT_IMAGE_REGISTRY, image_sections[0].to_string())
-        };
+        let image_ref =
+            ImageReference::parse(&image).ok_or(error::ReferenceDeploymentInvalidImage.build())?;
 
         Ok(Self {
             pull_secrets: pod_spec.image_pull_secrets.clone(),
-            registry: registry.to_string(),
-            namespace,
+            image_ref,
             pull_policy: container.image_pull_policy.clone(),
         })
     }
@@ -981,12 +964,8 @@ impl ImageProperties {
         self.pull_secrets.clone()
     }
 
-    fn registry(&self) -> &str {
-        self.registry.as_str()
-    }
-
-    fn namespace(&self) -> &str {
-        self.namespace.as_str()
+    fn image_ref(&self) -> &ImageReference {
+        &self.image_ref
     }
 
     fn pull_policy(&self) -> Option<String> {
