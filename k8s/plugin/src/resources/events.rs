@@ -330,15 +330,17 @@ impl EventsArgs {
             return self.finalize_and_print(records, output);
         }
 
+        let tenant_id = self
+            .tenant_id
+            .clone()
+            .unwrap_or_else(|| DEFAULT_TENANT_ID.to_string());
         let maybe_client = supportability::LokiClient::new(
             self.loki_endpoint.clone(),
             kubeconfig_args.clone(),
             namespace.to_string(),
             self.since,
             timeout,
-            self.tenant_id
-                .clone()
-                .unwrap_or_else(|| DEFAULT_TENANT_ID.to_string()),
+            tenant_id.clone(),
             true,
         )
         .await;
@@ -354,7 +356,17 @@ impl EventsArgs {
                     )
                     .await
                     .map_err(|e| anyhow!("Failed to fetch events from Loki: {e:?}"))?;
-                lines.iter().filter_map(|l| parse_line(l)).collect()
+                let records: Vec<EventRecord> =
+                    lines.iter().filter_map(|l| parse_line(l)).collect();
+                if let Some(warning) = supportability::loki_events_warning(
+                    lines.len(),
+                    records.len(),
+                    &tenant_id,
+                    self.loki_endpoint.is_some(),
+                ) {
+                    eprintln!("{warning}");
+                }
+                records
             }
             None if self.loki_endpoint.is_some() => {
                 return Err(anyhow!(
