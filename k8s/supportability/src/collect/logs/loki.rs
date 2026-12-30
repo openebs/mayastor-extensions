@@ -215,6 +215,11 @@ impl LokiClient {
         })
     }
 
+    /// Tenant id used for querying.
+    pub fn tenant_id(&self) -> &str {
+        &self.tenant_id
+    }
+
     /// Set LogQL pipeline filter expressions appended after the stream selector.
     /// Each entry is a full pipeline stage string, e.g. `"| json"` or
     /// `"| payload_category=\"Volume\""`. Stages are appended in order.
@@ -333,13 +338,15 @@ impl LokiClient {
     /// 1. Creates poller to interact with Loki service based on provided arguments 1.1. Use poller
     ///    to fetch all available logs 1.2. Write fetched logs into file Continue above steps till
     ///    extraction all logs
+    ///
+    /// Returns the number of lines written. No file is left behind when Loki has no logs.
     pub(crate) async fn fetch_and_dump_logs(
         &mut self,
         label_selector: String,
         container_name: String,
         host_name: Option<String>,
         service_dir: PathBuf,
-    ) -> Result<(), LokiError> {
+    ) -> Result<usize, LokiError> {
         let label_filters = label_selector_to_logql(&label_selector)?;
         let (file_name, new_query_field) = match host_name {
             Some(host_name) => {
@@ -366,7 +373,7 @@ impl LokiClient {
             next_start_epoch_timestamp: 0,
             client: self,
         };
-        let mut is_written = false;
+        let mut written = 0;
         let file_path = service_dir.join(file_name.clone());
         let mut log_file: std::fs::File = std::fs::File::create(file_path.clone())?;
 
@@ -379,7 +386,7 @@ impl LokiClient {
                     }
                 },
                 Err(e) => {
-                    if !is_written {
+                    if written == 0 {
                         if let Err(e) = std::fs::remove_file(file_path) {
                             log(format!(
                                 "[Warning] Failed to remove empty historic log file {e}"
@@ -390,13 +397,60 @@ impl LokiClient {
                     return Err(e);
                 }
             };
-            is_written = true;
             for msg in result.iter() {
                 writeln!(log_file, "{}", msg.trim_end())?;
             }
+            written += result.len();
         }
-        Ok(())
+        if written == 0 {
+            drop(log_file);
+            if let Err(e) = std::fs::remove_file(file_path) {
+                log(format!(
+                    "[Warning] Failed to remove empty historic log file {e}"
+                ));
+            }
+        }
+        Ok(written)
     }
+}
+
+/// Explains an empty `get events` result from Loki, which otherwise looks the same as a cluster
+/// with no events. `lines` is the number of eventing-aggregator lines Loki returned, and `events`
+/// how many of them were read as events. The collector hint is only added for a Loki the user
+/// pointed at with `--loki-endpoint`.
+pub fn loki_events_warning(
+    lines: usize,
+    events: usize,
+    tenant_id: &str,
+    external: bool,
+) -> Option<String> {
+    match (lines, events) {
+        (0, _) => {
+            let mut warning = format!("No events found in Loki for tenant '{tenant_id}'.");
+            if external {
+                warning.push_str(
+                    " If events are expected, check --tenant-id and that the log collector sets \
+                     the app and container labels.",
+                );
+            }
+            Some(warning)
+        }
+        (lines, 0) => Some(format!(
+            "Loki returned {lines} eventing-aggregator lines, but none could be read as events. \
+             The log collector must store each log line as the container wrote it, not wrapped \
+             in another format."
+        )),
+        _ => None,
+    }
+}
+
+/// Explains a dump in which Loki had no logs for any container.
+pub(crate) fn loki_no_logs_hint(tenant_id: &str) -> String {
+    format!(
+        "[Warning] Loki has no logs for any service for tenant '{tenant_id}'. If logs are \
+         expected, check --tenant-id and that the log collector sets the app, container, \
+         hostname and pod labels."
+    )
 }
 
 /// Convert a Kubernetes label selector string into a comma-separated list of
@@ -505,5 +559,34 @@ impl<'a> LokiPoll<'a> {
     }
     fn client(&mut self) -> &mut kube_proxy::LokiClient {
         &mut self.client.inner_client
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::loki_events_warning;
+
+    #[test]
+    fn events_warning_when_loki_has_no_lines() {
+        let warning = loki_events_warning(0, 0, "acme", true).unwrap();
+        assert!(warning.contains("tenant 'acme'"));
+        assert!(warning.contains("--tenant-id"));
+    }
+
+    #[test]
+    fn events_warning_skips_collector_hint_for_in_cluster_loki() {
+        let warning = loki_events_warning(0, 0, "openebs", false).unwrap();
+        assert!(!warning.contains("--tenant-id"));
+    }
+
+    #[test]
+    fn events_warning_when_no_line_is_an_event() {
+        let warning = loki_events_warning(12, 0, "acme", true).unwrap();
+        assert!(warning.contains("12 eventing-aggregator lines"));
+    }
+
+    #[test]
+    fn no_events_warning_when_events_found() {
+        assert!(loki_events_warning(12, 3, "acme", true).is_none());
     }
 }

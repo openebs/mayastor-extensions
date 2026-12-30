@@ -1,7 +1,7 @@
 use crate::collect::{
     error::Error,
     k8s_resources::client::ClientSet,
-    logs::LokiClient,
+    logs::{loki_events_warning, LokiClient},
     utils::{log, write_to_log_file},
 };
 
@@ -53,6 +53,9 @@ async fn collect_events_from_loki(loki_client: &mut LokiClient, path: &Path) -> 
     let events_path = path.join("events.ndjson");
     let mut file = std::fs::File::create(&events_path)?;
     let mut count = 0usize;
+    // Lines Loki returned, and how many of them are JSON, to explain an empty result.
+    let mut lines = 0usize;
+    let mut events = 0usize;
 
     loki_client.set_logql_filters(build_logql_filters());
     loki_client
@@ -61,13 +64,18 @@ async fn collect_events_from_loki(loki_client: &mut LokiClient, path: &Path) -> 
             EVENTS_CONTAINER.to_string(),
             |page| {
                 for line in page {
+                    lines += 1;
                     // Loki lines have a tracing prefix before the JSON payload
                     // (e.g. "2024-01-01 INFO eventing_aggregator: {...}").
                     // Strip everything before the first '{' so the file contains
                     // the same raw NDJSON format as the pod-volume path.
                     if let Some(json_start) = line.find('{') {
-                        writeln!(file, "{}", line[json_start..].trim_end())?;
+                        let json = line[json_start..].trim_end();
+                        writeln!(file, "{json}")?;
                         count += 1;
+                        if serde_json::from_str::<serde_json::Value>(json).is_ok() {
+                            events += 1;
+                        }
                     }
                 }
                 Ok(())
@@ -80,6 +88,9 @@ async fn collect_events_from_loki(loki_client: &mut LokiClient, path: &Path) -> 
         .map_err(|e| Error::Generic(format!("Failed to write events-source.txt: {e}")))?;
 
     log(format!("Collected {count} events from Loki"));
+    if let Some(warning) = loki_events_warning(lines, events, loki_client.tenant_id(), true) {
+        log(format!("[Warning] {warning}"));
+    }
     let _ = write_to_log_file(format!("Events written to {}\n", events_path.display()));
 
     Ok(())

@@ -1,7 +1,7 @@
 mod k8s_log;
 mod loki;
 
-pub use loki::{LokiClient, LokiError};
+pub use loki::{loki_events_warning, LokiClient, LokiError};
 
 use crate::collect::{
     k8s_resources::client::{ClientSet, K8sResourceError},
@@ -172,6 +172,8 @@ impl Logger for LogCollection {
         working_dir: String,
     ) -> Result<(), LogError> {
         let mut errors = Vec::new();
+        // Whether Loki had logs for any container, so an empty Loki gets one hint, not silence.
+        let mut loki_has_logs = false;
         for resource in resources.iter() {
             log(format!(
                 "\t Collecting logs of service: {}, container: {} of host: {:?}",
@@ -183,20 +185,25 @@ impl Logger for LogCollection {
 
             create_directory_if_not_exist(&service_dir)?;
             if let Some(loki_client) = &mut self.loki_client {
-                let _ = loki_client
+                match loki_client
                     .fetch_and_dump_logs(
                         resource.label_selector.clone(),
                         resource.container_name.clone(),
                         resource.host_name.clone(),
                         service_dir.clone(),
                     )
-                    .await.map_err(|e| {
-                    log(format!(
-                        "\t Failed to collect historical logs of service: {}, container: {} of: host {:?}",
-                        resource.service_type, resource.container_name, resource.host_name,
-                    ));
-                    errors.push(LogError::Loki(e));
-                });
+                    .await
+                {
+                    Ok(0) => log("\t No historical logs found in Loki"),
+                    Ok(_) => loki_has_logs = true,
+                    Err(e) => {
+                        log(format!(
+                            "\t Failed to collect historical logs of service: {}, container: {} of: host {:?}",
+                            resource.service_type, resource.container_name, resource.host_name,
+                        ));
+                        errors.push(LogError::Loki(e));
+                    }
+                }
             }
 
             let _ = self
@@ -215,6 +222,11 @@ impl Logger for LogCollection {
                     ));
                     errors.push(LogError::K8sLogger(e));
                 });
+        }
+        if let Some(loki_client) = &self.loki_client {
+            if !resources.is_empty() && !loki_has_logs {
+                log(loki::loki_no_logs_hint(loki_client.tenant_id()));
+            }
         }
         if !errors.is_empty() {
             return Err(LogError::MultipleErrors(errors));

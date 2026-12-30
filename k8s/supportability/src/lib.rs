@@ -14,7 +14,7 @@ pub mod collect;
 pub mod operations;
 
 pub use collect::{
-    logs::{LokiClient, LokiError},
+    logs::{loki_events_warning, LokiClient, LokiError},
     utils::init_no_log_file,
 };
 
